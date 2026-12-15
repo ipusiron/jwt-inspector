@@ -65,8 +65,32 @@
   // ===== デコードと検査 =====
   const state = { token: null, copy: {}, copyFeedback: null, copyJob: 0, revision: 0, cleared: false, verify: null, verifyJob: 0 };
 
+  // 検査済みのJSONの空白だけを整える。再シリアライズすると重複した項目や大きな整数が変わる。
+  function pretty(text) {
+    const parts = text.match(/"(?:\\.|[^"\\])*"|[{}[\],:]|[^\s{}[\],:"]+/g);
+    let depth = 0;
+    let result = '';
+    const newline = () => '\n' + '  '.repeat(depth);
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (part === '{' || part === '[') {
+        result += part;
+        if (parts[i + 1] === '}' || parts[i + 1] === ']') {
+          result += parts[++i];
+          continue;
+        }
+        if (++depth > 32) return text;
+        result += newline();
+      } else if (part === '}' || part === ']') {
+        depth--;
+        result += newline() + part;
+      } else if (part === ',') result += ',' + newline();
+      else result += part === ':' ? ': ' : part;
+    }
+    return result;
+  }
+
   function renderParts(token) {
-    const pretty = (text) => JSON.stringify(JSON.parse(text), null, 2);
     state.copy.header = pretty(token.headerText);
     state.copy.payload = pretty(token.payloadText);
     $('out-header').textContent = state.copy.header;

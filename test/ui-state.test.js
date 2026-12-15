@@ -213,6 +213,31 @@ test('不正な入力とクリアで非表示のデコード結果・コピー�
   assert.equal(ui.get('decode-status').textContent, ui.translated('decode.cleared'));
 });
 
+test('表示・コピーでは重複した項目と数の表記、文字列内の記号を保持する', async () => {
+  const ui = setup();
+  const header = '{"alg":"HS256","x":"A","x":"B"}';
+  const payload = String.raw`{"note":"x, { \" : ] \\ }","n":9007199254740993,"n":1e400,"list":[{},[],-0,1.20]}`;
+  const token = [header, payload].map((s) => Buffer.from(s).toString('base64url')).join('.') + '.AA';
+  await ui.edit('jwt-input', token);
+  await ui.fire('btn-lang');
+  assert.equal(ui.get('out-header').textContent, '{\n  "alg": "HS256",\n  "x": "A",\n  "x": "B"\n}');
+  const shown = ui.get('out-payload').textContent;
+  assert.ok(shown.includes(String.raw`"note": "x, { \" : ] \\ }"`));
+  assert.ok(shown.includes('"n": 9007199254740993,\n  "n": 1e400'));
+  assert.ok(shown.includes('[\n    {},\n    [],\n    -0,\n    1.20\n  ]'));
+  const copying = ui.fire('copy-payload');
+  assert.equal(ui.copies[0].text, shown);
+  ui.copies[0].resolve();
+  await copying;
+});
+
+test('入れ子が深いときはインデントで表示を膨らませず原文に戻す', async () => {
+  const ui = setup();
+  const raw = '{"list":' + '['.repeat(300) + '0' + ']'.repeat(300) + '}';
+  await ui.edit('jwt-input', ['{}', raw].map((s) => Buffer.from(s).toString('base64url')).join('.') + '.AA');
+  assert.equal(ui.get('out-payload').textContent.length, raw.length);
+});
+
 test('コピーの完了は現在の入力だけに通知し、成功・失敗の通知を言語切替で描き直す', async () => {
   const ui = setup();
   await ui.sample('sample', 'valid');
